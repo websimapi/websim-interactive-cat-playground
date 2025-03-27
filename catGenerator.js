@@ -2,35 +2,27 @@ import { makeWhiteTransparent } from './imageProcessor.js';
 import config from './config.js';
 
 // Generate a cat image via the AI API with transparent background
-export async function generateCat() {
+export async function generateCat(prompt = null, seed = null) {
     try {
-        // Get a random cat prompt from config
-        const randomPrompt = config.catPrompts[Math.floor(Math.random() * config.catPrompts.length)];
-        const seed = Math.floor(Math.random() * 1000); // Random seed for variety
+        // Get a random cat prompt from config if not provided
+        const randomPrompt = prompt || config.catPrompts[Math.floor(Math.random() * config.catPrompts.length)];
+        const randomSeed = seed || Math.floor(Math.random() * 1000);
         
         // Generate the cat image with AI
         const result = await websim.imageGen({
             prompt: randomPrompt,
             aspect_ratio: "1:1",
-            seed: seed
+            seed: randomSeed // Use provided seed or random for variety
         });
         
         // Process the image to make white background transparent
         const transparentCatUrl = await makeWhiteTransparent(result.url);
         
-        return {
-            imageUrl: transparentCatUrl,
-            prompt: randomPrompt,
-            seed: seed
-        };
+        return transparentCatUrl;
     } catch (error) {
         console.error('Error generating cat:', error);
         // Return a fallback SVG cat if generation fails
-        return {
-            imageUrl: createFallbackCatSvg(),
-            prompt: "fallback cat svg",
-            seed: 0
-        };
+        return createFallbackCatSvg();
     }
 }
 
