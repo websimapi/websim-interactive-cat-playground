@@ -231,6 +231,15 @@ async function createCatFromSaved(savedCat, scene) {
         position: savedCat.position
     };
     
+    // Calculate position within the adoption pin - using proper pin boundaries
+    const pinElement = document.getElementById('adoption-pin');
+    const pinRect = pinElement.getBoundingClientRect();
+    const sceneRect = scene.getBoundingClientRect();
+    
+    // Adjust to account for pin's wall and floor decorative elements
+    const effectivePinTop = pinRect.top - sceneRect.top + 20; // Adjust for pin header
+    const effectivePinLeft = pinRect.left - sceneRect.left + 10; // Add some padding
+    
     // Position the cat within the adoption pin based on its position
     const catElement = document.createElement('div');
     catElement.className = 'cat';
@@ -241,14 +250,8 @@ async function createCatFromSaved(savedCat, scene) {
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Calculate position within the adoption pin - using proper pin boundaries
-    const pinElement = document.getElementById('adoption-pin');
-    const pinRect = pinElement.getBoundingClientRect();
-    const sceneRect = scene.getBoundingClientRect();
-    
+    // Calculate position within the adoption pin with better spacing
     // Adjust to account for pin's wall and floor decorative elements
-    const effectivePinTop = pinRect.top - sceneRect.top + 20; // Adjust for pin header
-    const effectivePinLeft = pinRect.left - sceneRect.left + 10; // Add some padding
     const effectivePinWidth = pinRect.width - 20; // Reduce width for padding
     const effectivePinHeight = pinRect.height - 30; // Reduce height for floor and padding
     
