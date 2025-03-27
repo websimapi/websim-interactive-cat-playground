@@ -34,9 +34,10 @@ export function setRandomCatDestination(cat) {
     const sceneWidth = scene.clientWidth;
     const sceneHeight = scene.clientHeight;
     const padding = config.sceneBoundaryPadding;
+    const bottomThird = sceneHeight * 2 / 3; // Start of bottom third
     
     cat.targetX = Math.random() * (sceneWidth - cat.width - 2 * padding) + padding;
-    cat.targetY = Math.random() * (sceneHeight - cat.height - 2 * padding) + padding;
+    cat.targetY = Math.random() * (sceneHeight - bottomThird - cat.height - padding) + bottomThird;
     cat.state = 'moving';
 }
 
@@ -103,11 +104,12 @@ export function handleCatsResize(cats) {
     const sceneWidth = scene.clientWidth;
     const sceneHeight = scene.clientHeight;
     const padding = config.sceneBoundaryPadding;
+    const bottomThird = sceneHeight * 2 / 3; // Start of bottom third
     
     cats.forEach(cat => {
-        // Keep cats within bounds
+        // Keep cats within bounds - horizontally full width, vertically bottom third
         cat.x = Math.min(Math.max(cat.x, padding), sceneWidth - cat.width - padding);
-        cat.y = Math.min(Math.max(cat.y, padding), sceneHeight - cat.height - padding);
+        cat.y = Math.min(Math.max(cat.y, bottomThird + padding), sceneHeight - cat.height - padding);
         
         // Update visual position
         cat.element.style.left = `${cat.x}px`;

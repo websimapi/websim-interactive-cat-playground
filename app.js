@@ -95,10 +95,11 @@ async function restoreCat(scene, containerWidth, containerHeight, timestamp, ima
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Random position in the scene with padding
+    // Position in the bottom 1/3 of the screen with padding
     const padding = config.sceneBoundaryPadding;
     const left = Math.floor(Math.random() * (containerWidth - width - 2 * padding) + padding);
-    const top = Math.floor(Math.random() * (containerHeight - width - 2 * padding) + padding);
+    const bottomThird = containerHeight * 2 / 3; // Start of bottom third
+    const top = Math.floor(Math.random() * (containerHeight - bottomThird - width - padding) + bottomThird);
     
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
@@ -158,10 +159,11 @@ async function createCat(scene, containerWidth, containerHeight, timestamp = Dat
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Random position in the scene with padding
+    // Position in the bottom 1/3 of the screen with padding
     const padding = config.sceneBoundaryPadding;
     const left = Math.floor(Math.random() * (containerWidth - width - 2 * padding) + padding);
-    const top = Math.floor(Math.random() * (containerHeight - width - 2 * padding) + padding);
+    const bottomThird = containerHeight * 2 / 3; // Start of bottom third
+    const top = Math.floor(Math.random() * (containerHeight - bottomThird - width - padding) + bottomThird);
     
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
