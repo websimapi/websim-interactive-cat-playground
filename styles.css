@@ -142,6 +142,7 @@ body {
     cursor: pointer;
     transition: transform 0.3s ease;
     z-index: 10;
+    will-change: transform, left, top;
 }
 
 .cat:hover {
@@ -210,7 +211,7 @@ body {
 }
 
 .cat.chase {
-    transition: transform 0.1s ease, left 0.5s ease-out, top 0.5s ease-out;
+    transition: transform 0.1s ease, left 0.3s linear, top 0.3s linear;
 }
 
 #toy-box {
@@ -398,4 +399,3 @@ body {
 .fade-out {
     opacity: 0;
 }
-

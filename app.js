@@ -804,8 +804,9 @@ function moveCats() {
                 cat.state = 'idle';
             } else {
                 // Move towards target
-                cat.vx = (dx / distance) * config.catMovementSpeed;
-                cat.vy = (dy / distance) * config.catMovementSpeed;
+                const speed = cat.state === 'playing' ? config.catMovementSpeed * 1.5 : config.catMovementSpeed;
+                cat.vx = (dx / distance) * speed;
+                cat.vy = (dy / distance) * speed;
                 
                 // Update position
                 cat.x += cat.vx;

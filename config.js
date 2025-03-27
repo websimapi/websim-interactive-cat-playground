@@ -15,9 +15,9 @@ export default {
     ],
     
     // Movement settings
-    catMovementSpeed: 2,
+    catMovementSpeed: 3.5,
     catBounciness: 0.8,
-    catMovementInterval: 3000, // milliseconds between random movements
+    catMovementInterval: 2000, // milliseconds between random movements
     
     // Interaction settings
     petAnimationDuration: 500, // milliseconds
