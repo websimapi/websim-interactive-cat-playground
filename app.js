@@ -19,6 +19,9 @@ async function init() {
         // Start cat movements
         startCatMovements();
         
+        // Initialize the admin menu
+        initAdminMenu();
+        
         showLoading(false);
     } catch (error) {
         console.error('Initialization error:', error);
@@ -251,6 +254,13 @@ function setupEventListeners() {
     
     // Window resize
     window.addEventListener('resize', handleResize);
+    
+    // Admin menu key press
+    document.addEventListener('keydown', (e) => {
+        if (e.key === '`' || e.key === '~') {
+            toggleAdminMenu();
+        }
+    });
 }
 
 // Pet a cat
@@ -393,6 +403,151 @@ function setRandomCatDestination(cat) {
     cat.targetX = Math.random() * (sceneWidth - cat.width - 2 * padding) + padding;
     cat.targetY = Math.random() * (sceneHeight - cat.height - 2 * padding) + padding;
     cat.state = 'moving';
+}
+
+// Initialize admin menu
+function initAdminMenu() {
+    // Create admin menu if it doesn't exist
+    if (!document.getElementById('admin-menu')) {
+        const adminMenu = document.createElement('div');
+        adminMenu.id = 'admin-menu';
+        adminMenu.innerHTML = `
+            <h2>Admin Menu - LocalStorage Management</h2>
+            <div class="controls">
+                <button id="refresh-storage">Refresh Data</button>
+                <button id="clear-storage">Clear All Data</button>
+                <button id="download-storage">Download Data</button>
+                <div class="file-input-wrapper">
+                    <button>Import Data</button>
+                    <input type="file" id="import-storage" accept=".json">
+                </div>
+                <button id="close-admin">Close</button>
+            </div>
+            <div id="storage-data"></div>
+        `;
+        document.body.appendChild(adminMenu);
+        
+        // Add event listeners for admin menu buttons
+        document.getElementById('refresh-storage').addEventListener('click', refreshStorageData);
+        document.getElementById('clear-storage').addEventListener('click', clearStorageData);
+        document.getElementById('download-storage').addEventListener('click', downloadStorageData);
+        document.getElementById('import-storage').addEventListener('change', importStorageData);
+        document.getElementById('close-admin').addEventListener('click', toggleAdminMenu);
+        
+        // Initial refresh of data
+        refreshStorageData();
+    }
+}
+
+// Toggle admin menu visibility
+function toggleAdminMenu() {
+    const adminMenu = document.getElementById('admin-menu');
+    if (adminMenu.style.display === 'block') {
+        adminMenu.style.display = 'none';
+    } else {
+        refreshStorageData();
+        adminMenu.style.display = 'block';
+    }
+}
+
+// Refresh localStorage data display
+function refreshStorageData() {
+    const storageData = document.getElementById('storage-data');
+    let content = '';
+    
+    // Display all localStorage items
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        let value = localStorage.getItem(key);
+        
+        // Try to parse and format JSON data
+        try {
+            const parsedValue = JSON.parse(value);
+            value = JSON.stringify(parsedValue, null, 2);
+        } catch (e) {
+            // Keep as is if not JSON
+        }
+        
+        content += `<strong>${key}</strong>:\n${value}\n\n`;
+    }
+    
+    if (content === '') {
+        content = 'No data found in localStorage.';
+    }
+    
+    storageData.innerHTML = content;
+}
+
+// Clear all localStorage data
+function clearStorageData() {
+    if (confirm('Are you sure you want to clear all localStorage data? This will reset the cat adoption agency.')) {
+        localStorage.clear();
+        refreshStorageData();
+        alert('All data cleared. Reload the page to generate new cats.');
+    }
+}
+
+// Download localStorage data as JSON file
+function downloadStorageData() {
+    const storageData = {};
+    
+    // Collect all localStorage items
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        let value = localStorage.getItem(key);
+        
+        // Try to parse JSON data
+        try {
+            value = JSON.parse(value);
+        } catch (e) {
+            // Keep as string if not JSON
+        }
+        
+        storageData[key] = value;
+    }
+    
+    // Create and download the JSON file
+    const dataStr = JSON.stringify(storageData, null, 2);
+    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+    
+    const exportName = 'cat-adoption-data-' + new Date().toISOString().slice(0, 10) + '.json';
+    
+    const linkElement = document.createElement('a');
+    linkElement.setAttribute('href', dataUri);
+    linkElement.setAttribute('download', exportName);
+    linkElement.click();
+}
+
+// Import localStorage data from JSON file
+function importStorageData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+            
+            if (confirm('This will overwrite any existing data. Continue?')) {
+                // Clear current data
+                localStorage.clear();
+                
+                // Import new data
+                for (const key in data) {
+                    const value = typeof data[key] === 'object' 
+                        ? JSON.stringify(data[key]) 
+                        : data[key];
+                    localStorage.setItem(key, value);
+                }
+                
+                refreshStorageData();
+                alert('Data imported successfully. Reload the page to see changes.');
+            }
+        } catch (error) {
+            alert('Error importing data: ' + error.message);
+        }
+    };
+    reader.readAsText(file);
 }
 
 // Initialize the application when the page loads
