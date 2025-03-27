@@ -6,22 +6,31 @@ export async function generateCat() {
     try {
         // Get a random cat prompt from config
         const randomPrompt = config.catPrompts[Math.floor(Math.random() * config.catPrompts.length)];
+        const seed = Math.floor(Math.random() * 1000); // Random seed for variety
         
         // Generate the cat image with AI
         const result = await websim.imageGen({
             prompt: randomPrompt,
             aspect_ratio: "1:1",
-            seed: Math.floor(Math.random() * 1000) // Random seed for variety
+            seed: seed
         });
         
         // Process the image to make white background transparent
         const transparentCatUrl = await makeWhiteTransparent(result.url);
         
-        return transparentCatUrl;
+        return {
+            imageUrl: transparentCatUrl,
+            prompt: randomPrompt,
+            seed: seed
+        };
     } catch (error) {
         console.error('Error generating cat:', error);
         // Return a fallback SVG cat if generation fails
-        return createFallbackCatSvg();
+        return {
+            imageUrl: createFallbackCatSvg(),
+            prompt: "fallback cat svg",
+            seed: 0
+        };
     }
 }
 
@@ -44,4 +53,3 @@ function createFallbackCatSvg() {
     
     return svgCat;
 }
-

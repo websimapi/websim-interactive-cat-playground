@@ -10,7 +10,7 @@ async function init() {
     showLoading(true);
     
     try {
-        // Check if we need to regenerate cats or load from localStorage
+        // Check if we need to generate new cats or load existing ones
         if (needToRegenerateCats()) {
             await generateCats();
         } else {
@@ -23,187 +23,14 @@ async function init() {
         // Start cat movements
         startCatMovements();
         
+        // Update adoption info display
         updateAdoptionInfo();
+        
         showLoading(false);
     } catch (error) {
         console.error('Initialization error:', error);
         showLoading(false);
     }
-}
-
-// Load cats from localStorage
-async function loadCatsFromStorage() {
-    try {
-        const scene = document.getElementById('scene');
-        const sceneWidth = scene.clientWidth;
-        const sceneHeight = scene.clientHeight;
-        
-        // Clear existing cats
-        scene.querySelectorAll('.cat').forEach(el => el.remove());
-        cats = [];
-        
-        // Get saved cat data
-        const savedCatData = JSON.parse(localStorage.getItem('adoptionCats') || '[]');
-        const catImageData = JSON.parse(localStorage.getItem('catImageData') || '{}');
-        
-        if (savedCatData.length === 0) {
-            // No saved cats, generate new ones
-            await generateCats();
-            return;
-        }
-        
-        // Load each cat
-        const catPromises = savedCatData.map(async (catData) => {
-            const timestamp = catData.timestamp;
-            const catImageUrl = catImageData[timestamp];
-            
-            if (!catImageUrl) {
-                // If image not found, generate a new cat
-                return createCat(scene, sceneWidth, sceneHeight, timestamp);
-            }
-            
-            // Create cat DOM element
-            const catElement = document.createElement('div');
-            catElement.className = 'cat';
-            
-            // Random cat size within configured range
-            const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
-            catElement.style.width = `${width}px`;
-            
-            // Random position in the scene with padding
-            const padding = config.sceneBoundaryPadding;
-            const left = Math.floor(Math.random() * (sceneWidth - width - 2 * padding) + padding);
-            const top = Math.floor(Math.random() * (sceneHeight - width - 2 * padding) + padding);
-            
-            catElement.style.left = `${left}px`;
-            catElement.style.top = `${top}px`;
-            
-            // Store the cat's creation timestamp
-            catElement.setAttribute('data-timestamp', timestamp);
-            
-            // Create image element
-            const img = document.createElement('img');
-            img.src = catImageUrl;
-            img.alt = 'Cat';
-            catElement.appendChild(img);
-            
-            // Add to the scene
-            scene.appendChild(catElement);
-            
-            // Return cat data
-            return {
-                element: catElement,
-                width: width,
-                height: width,
-                x: left,
-                y: top,
-                vx: 0,
-                vy: 0,
-                state: 'idle',
-                timestamp: timestamp,
-                targetX: null,
-                targetY: null,
-                lastMoveTime: Date.now()
-            };
-        });
-        
-        cats = await Promise.all(catPromises);
-    } catch (error) {
-        console.error('Error loading cats from storage:', error);
-        // Fallback to generating new cats
-        await generateCats();
-    }
-}
-
-// Generate cats and add them to the scene
-async function generateCats() {
-    const scene = document.getElementById('scene');
-    const sceneWidth = scene.clientWidth;
-    const sceneHeight = scene.clientHeight;
-    
-    // Clear existing cats
-    scene.querySelectorAll('.cat').forEach(el => el.remove());
-    cats = [];
-    
-    // Generate the cats
-    const catPromises = [];
-    const catSaveData = [];
-    
-    for (let i = 0; i < config.numberOfCats; i++) {
-        const timestamp = Date.now() + i; // Ensure unique timestamps
-        const catPromise = createCat(scene, sceneWidth, sceneHeight, timestamp);
-        catPromises.push(catPromise);
-        
-        catSaveData.push({
-            timestamp: timestamp
-        });
-    }
-    
-    // Wait for all cats to be created
-    cats = await Promise.all(catPromises);
-    
-    // Update localStorage with new cat data
-    localStorage.setItem('adoptionCats', JSON.stringify(catSaveData));
-    localStorage.setItem('catsLastGenerated', Date.now().toString());
-}
-
-// Create a single cat element
-async function createCat(scene, sceneWidth, sceneHeight, timestamp = Date.now()) {
-    // Generate cat image
-    const catImageUrl = await generateCat();
-    
-    // Create cat DOM element
-    const catElement = document.createElement('div');
-    catElement.className = 'cat';
-    
-    // Random cat size within configured range
-    const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
-    catElement.style.width = `${width}px`;
-    
-    // Random position in the scene with padding
-    const padding = config.sceneBoundaryPadding;
-    const left = Math.floor(Math.random() * (sceneWidth - width - 2 * padding) + padding);
-    const top = Math.floor(Math.random() * (sceneHeight - width - 2 * padding) + padding);
-    
-    catElement.style.left = `${left}px`;
-    catElement.style.top = `${top}px`;
-    
-    // Store the cat's creation timestamp
-    catElement.setAttribute('data-timestamp', timestamp);
-    
-    // Create image element
-    const img = document.createElement('img');
-    img.src = catImageUrl;
-    img.alt = 'Cat';
-    catElement.appendChild(img);
-    
-    // Add to the scene
-    scene.appendChild(catElement);
-    
-    // Save cat image data to localStorage
-    try {
-        const savedCats = JSON.parse(localStorage.getItem('catImageData') || '{}');
-        savedCats[timestamp] = catImageUrl;
-        localStorage.setItem('catImageData', JSON.stringify(savedCats));
-    } catch (e) {
-        console.error('Error saving cat image to localStorage:', e);
-    }
-    
-    // Return cat data
-    return {
-        element: catElement,
-        width: width,
-        height: width,
-        x: left,
-        y: top,
-        vx: 0,
-        vy: 0,
-        state: 'idle',
-        timestamp: timestamp,
-        targetX: null,
-        targetY: null,
-        lastMoveTime: Date.now()
-    };
 }
 
 // Show or hide loading screen
@@ -221,6 +48,208 @@ function needToRegenerateCats() {
     const now = Date.now();
     const hoursSinceLastGeneration = (now - parseInt(lastGeneration)) / (1000 * 60 * 60);
     return hoursSinceLastGeneration >= 24;
+}
+
+// Load cats from localStorage if they exist
+async function loadCatsFromStorage() {
+    try {
+        const scene = document.getElementById('scene');
+        const storedCats = JSON.parse(localStorage.getItem('adoptionCats') || '[]');
+        
+        if (storedCats.length === 0) {
+            await generateCats();
+            return;
+        }
+        
+        cats = [];
+        
+        for (const catData of storedCats) {
+            const catDetails = await loadCatDetails(catData.timestamp);
+            if (catDetails) {
+                const catObject = await createCatFromStorage(scene, catData, catDetails);
+                cats.push(catObject);
+            }
+        }
+        
+        // If we couldn't load any cats, generate new ones
+        if (cats.length === 0) {
+            await generateCats();
+        }
+    } catch (error) {
+        console.error('Error loading cats from storage:', error);
+        await generateCats();
+    }
+}
+
+// Load cat details from storage
+async function loadCatDetails(timestamp) {
+    try {
+        const catStorage = JSON.parse(localStorage.getItem('catDetails') || '{}');
+        return catStorage[timestamp];
+    } catch (error) {
+        console.error('Error loading cat details:', error);
+        return null;
+    }
+}
+
+// Create a cat from stored data
+async function createCatFromStorage(scene, catData, catDetails) {
+    const sceneWidth = scene.clientWidth;
+    const sceneHeight = scene.clientHeight;
+    
+    // Create cat DOM element
+    const catElement = document.createElement('div');
+    catElement.className = 'cat';
+    
+    // Use stored width or generate new random size
+    const width = catData.width || Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
+    catElement.style.width = `${width}px`;
+    
+    // Use stored position or generate new random position
+    const padding = config.sceneBoundaryPadding;
+    const left = catData.x || Math.floor(Math.random() * (sceneWidth - width - 2 * padding) + padding);
+    const top = catData.y || Math.floor(Math.random() * (sceneHeight - width - 2 * padding) + padding);
+    
+    catElement.style.left = `${left}px`;
+    catElement.style.top = `${top}px`;
+    
+    // Store the cat's creation timestamp
+    catElement.setAttribute('data-timestamp', catData.timestamp);
+    
+    // Create image element
+    const img = document.createElement('img');
+    img.src = catDetails.imageUrl;
+    img.alt = 'Cat';
+    catElement.appendChild(img);
+    
+    // Add to the scene
+    scene.appendChild(catElement);
+    
+    // Return cat data
+    return {
+        element: catElement,
+        width: width,
+        height: width,
+        x: left,
+        y: top,
+        vx: 0,
+        vy: 0,
+        state: 'idle',
+        timestamp: catData.timestamp,
+        targetX: null,
+        targetY: null,
+        lastMoveTime: Date.now(),
+        prompt: catDetails.prompt,
+        seed: catDetails.seed
+    };
+}
+
+// Generate cats and add them to the scene
+async function generateCats() {
+    const scene = document.getElementById('scene');
+    const sceneWidth = scene.clientWidth;
+    const sceneHeight = scene.clientHeight;
+    
+    // Clear existing cats
+    scene.querySelectorAll('.cat').forEach(el => el.remove());
+    cats = [];
+    
+    // Generate the cats
+    const catPromises = [];
+    const catSaveData = [];
+    const catDetails = {};
+    
+    for (let i = 0; i < config.numberOfCats; i++) {
+        const timestamp = Date.now() + i; // Ensure unique timestamps
+        const catPromise = createCat(scene, sceneWidth, sceneHeight, timestamp);
+        catPromises.push(catPromise);
+        
+        // Save position data
+        catSaveData.push({
+            timestamp: timestamp
+        });
+    }
+    
+    // Update localStorage with new cat data
+    localStorage.setItem('adoptionCats', JSON.stringify(catSaveData));
+    localStorage.setItem('catsLastGenerated', Date.now().toString());
+    
+    cats = await Promise.all(catPromises);
+}
+
+// Create a single cat element
+async function createCat(scene, containerWidth, containerHeight, timestamp = Date.now()) {
+    // Generate cat image
+    const catData = await generateCat();
+    
+    // Create cat DOM element
+    const catElement = document.createElement('div');
+    catElement.className = 'cat';
+    
+    // Random cat size within configured range
+    const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
+    catElement.style.width = `${width}px`;
+    
+    // Random position in the scene with padding
+    const padding = config.sceneBoundaryPadding;
+    const left = Math.floor(Math.random() * (containerWidth - width - 2 * padding) + padding);
+    const top = Math.floor(Math.random() * (containerHeight - width - 2 * padding) + padding);
+    
+    catElement.style.left = `${left}px`;
+    catElement.style.top = `${top}px`;
+    
+    // Store the cat's creation timestamp
+    catElement.setAttribute('data-timestamp', timestamp);
+    
+    // Create image element
+    const img = document.createElement('img');
+    img.src = catData.imageUrl;
+    img.alt = 'Cat';
+    catElement.appendChild(img);
+    
+    // Add to the scene
+    scene.appendChild(catElement);
+    
+    // Save cat details to localStorage
+    try {
+        const catDetails = JSON.parse(localStorage.getItem('catDetails') || '{}');
+        catDetails[timestamp] = {
+            imageUrl: catData.imageUrl,
+            prompt: catData.prompt,
+            seed: catData.seed
+        };
+        localStorage.setItem('catDetails', JSON.stringify(catDetails));
+        
+        // Update the cats position data
+        const savedCats = JSON.parse(localStorage.getItem('adoptionCats') || '[]');
+        const catIndex = savedCats.findIndex(cat => cat.timestamp === timestamp);
+        if (catIndex >= 0) {
+            savedCats[catIndex].x = left;
+            savedCats[catIndex].y = top;
+            savedCats[catIndex].width = width;
+        }
+        localStorage.setItem('adoptionCats', JSON.stringify(savedCats));
+    } catch (e) {
+        console.error('Error saving cat data to localStorage:', e);
+    }
+    
+    // Return cat data
+    return {
+        element: catElement,
+        width: width,
+        height: width,
+        x: left,
+        y: top,
+        vx: 0,
+        vy: 0,
+        state: 'idle',
+        timestamp: timestamp,
+        targetX: null,
+        targetY: null,
+        lastMoveTime: Date.now(),
+        prompt: catData.prompt,
+        seed: catData.seed
+    };
 }
 
 // Update adoption info
