@@ -245,22 +245,24 @@ async function createCatFromSaved(savedCat, scene) {
     
     // Position based on the cat's position index for better spacing
     const totalCats = config.numberOfCats;
-    const segmentWidth = (pinRect.width - width) / totalCats;
-    const segmentHeight = (pinRect.height - width) / 2;
     
-    // Position cats in a triangle pattern for better spacing
-    let left, top;
-    if (savedCat.position % 2 === 0) {
-        left = pinRect.left - sceneRect.left + (segmentWidth * (savedCat.position / 2)) + segmentWidth/4;
-        top = pinRect.top - sceneRect.top + segmentHeight/2;
-    } else {
-        left = pinRect.left - sceneRect.left + (segmentWidth * Math.floor(savedCat.position / 2)) + segmentWidth/4 + segmentWidth/2;
-        top = pinRect.top - sceneRect.top + segmentHeight + segmentHeight/2;
-    }
+    // Create a grid with more spacing between cats
+    const columns = Math.ceil(Math.sqrt(totalCats));
+    const rows = Math.ceil(totalCats / columns);
     
-    // Add some randomness to positions
-    left += (Math.random() - 0.5) * segmentWidth * 0.5;
-    top += (Math.random() - 0.5) * segmentHeight * 0.5;
+    const cellWidth = (pinRect.width - width) / columns;
+    const cellHeight = (pinRect.height - width) / rows;
+    
+    const column = savedCat.position % columns;
+    const row = Math.floor(savedCat.position / columns);
+    
+    // Position cats in a grid pattern with better spacing
+    let left = pinRect.left - sceneRect.left + (cellWidth * column) + (cellWidth - width) / 2;
+    let top = pinRect.top - sceneRect.top + (cellHeight * row) + (cellHeight - width) / 2;
+    
+    // Add some randomness to positions but keep them in their cells
+    left += (Math.random() - 0.5) * cellWidth * 0.3;
+    top += (Math.random() - 0.5) * cellHeight * 0.3;
     
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
@@ -788,18 +790,51 @@ function moveCats() {
                 cat.vy = -Math.abs(cat.vy) * config.catBounciness;
             }
             
-            // Apply small random movements within pin
-            if (Math.random() < 0.05) {
-                cat.vx = (Math.random() - 0.5) * 2;
-                cat.vy = (Math.random() - 0.5) * 2;
+            // Improved natural movement within pin
+            // 1. Occasionally pick a new target position
+            if (cat.targetX === null || cat.targetY === null || Math.random() < 0.01) {
+                const availableWidth = pinRect.width - cat.width - 2 * padding;
+                const availableHeight = pinRect.height - cat.height - 2 * padding;
                 
-                // Update position with small movement
-                cat.x += cat.vx;
-                cat.y += cat.vy;
+                cat.targetX = pinLeft + padding + Math.random() * availableWidth;
+                cat.targetY = pinTop + padding + Math.random() * availableHeight;
+            }
+            
+            // 2. Move towards target with smooth easing
+            if (cat.targetX !== null && cat.targetY !== null) {
+                const dx = cat.targetX - cat.x;
+                const dy = cat.targetY - cat.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
                 
-                // Update element position
-                cat.element.style.left = `${cat.x}px`;
-                cat.element.style.top = `${cat.y}px`;
+                // If we're close enough to target, find a new one
+                if (distance < 5) {
+                    cat.targetX = null;
+                    cat.targetY = null;
+                } else {
+                    // Move towards target with some randomness in speed
+                    const catSpeed = config.catMovementSpeed * 0.5 * (0.8 + Math.random() * 0.4);
+                    cat.vx = (dx / distance) * catSpeed;
+                    cat.vy = (dy / distance) * catSpeed;
+                    
+                    // Update position with smoother movement
+                    cat.x += cat.vx;
+                    cat.y += cat.vy;
+                    
+                    // Apply natural damping
+                    cat.vx *= 0.95;
+                    cat.vy *= 0.95;
+                    
+                    // Apply flip based on direction
+                    if (cat.vx < -0.1) {
+                        cat.element.style.transform = 'scaleX(-1)';
+                    } else if (cat.vx > 0.1) {
+                        cat.element.style.transform = 'scaleX(1)';
+                    }
+                    
+                    // Update visual position
+                    cat.element.style.left = `${cat.x}px`;
+                    cat.element.style.top = `${cat.y}px`;
+                }
             }
         } else if (cat.targetX !== null && cat.targetY !== null) {
             // Calculate distance to target
@@ -847,9 +882,9 @@ function moveCats() {
                 cat.element.style.top = `${cat.y}px`;
                 
                 // Apply flipping based on movement direction for more realistic appearance
-                if (cat.vx < 0) {
+                if (cat.vx < -0.1) {
                     cat.element.style.transform = 'scaleX(-1)';
-                } else if (cat.vx > 0) {
+                } else if (cat.vx > 0.1) {
                     cat.element.style.transform = 'scaleX(1)';
                 }
             }
