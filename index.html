@@ -2,7 +2,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive Cat Playground</title>
+    <title>Cat Adoption Agency</title>
     <link rel="stylesheet" href="styles.css">
     <script type="importmap">
     {
@@ -15,11 +15,34 @@
 <body>
     <div id="loading">
         <div class="spinner"></div>
-        <p>Generating cute cats...</p>
+        <p>Preparing cats for adoption...</p>
     </div>
     
     <div id="playground" style="display: none;">
         <div id="scene">
+            <!-- Room decoration -->
+            <div class="wall"></div>
+            <div class="floor"></div>
+            
+            <!-- Adoption area -->
+            <div class="adoption-header">
+                <h1>Cat Adoption Agency</h1>
+                <div id="adoption-info">Next cats available: checking...</div>
+            </div>
+            
+            <div id="adoption-pin">
+                <div class="pin-label">Cats Available for Adoption</div>
+            </div>
+            
+            <!-- Room furniture -->
+            <div class="furniture shelf" style="top: 80px; left: 20px;"></div>
+            <div class="furniture poster" style="top: 120px; left: 40px;"></div>
+            <div class="furniture cat-tree" style="bottom: 50px; right: 50px;"></div>
+            
+            <div class="controls">
+                <button id="refresh-cats-btn">Refresh Adoption Cats</button>
+            </div>
+            
             <!-- Cats will be added here dynamically -->
         </div>
         

@@ -5,14 +5,15 @@ import { generateCat } from './catGenerator.js';
 let cats = [];
 let toys = [];
 let isLoading = true;
+let adoptedCats = [];
 
 // Initialize the application
 async function init() {
     showLoading(true);
     
     try {
-        // Generate cats
-        await generateCats();
+        // Load or generate cats
+        await loadOrGenerateCats();
         
         // Set up event listeners
         setupEventListeners();
@@ -34,22 +35,83 @@ function showLoading(show) {
     document.getElementById('playground').style.display = show ? 'none' : 'block';
 }
 
+// Check if cats need to be regenerated based on timestamp
+function needToRegenerateCats() {
+    const lastGeneration = localStorage.getItem('catsLastGenerated');
+    if (!lastGeneration) return true;
+    
+    const now = Date.now();
+    const hoursSinceLastGeneration = (now - parseInt(lastGeneration)) / (1000 * 60 * 60);
+    return hoursSinceLastGeneration >= 24;
+}
+
+// Load cats from localStorage or generate new ones
+async function loadOrGenerateCats() {
+    const scene = document.getElementById('scene');
+    
+    // Check if we need to regenerate cats
+    if (needToRegenerateCats()) {
+        console.log('Generating new cats for adoption');
+        localStorage.removeItem('adoptionCats');
+        await generateCats();
+        localStorage.setItem('catsLastGenerated', Date.now().toString());
+    } else {
+        // Try to load cats from localStorage
+        const savedCats = localStorage.getItem('adoptionCats');
+        if (savedCats) {
+            const catData = JSON.parse(savedCats);
+            for (const cat of catData) {
+                await createCatFromSaved(cat, scene);
+            }
+        } else {
+            // If no saved cats, generate new ones
+            await generateCats();
+            localStorage.setItem('catsLastGenerated', Date.now().toString());
+        }
+    }
+    
+    // Update the adoption info
+    updateAdoptionInfo();
+}
+
 // Generate cats and add them to the scene
 async function generateCats() {
     const scene = document.getElementById('scene');
     const sceneWidth = scene.clientWidth;
     const sceneHeight = scene.clientHeight;
     
+    // Clear existing cats
+    scene.querySelectorAll('.cat').forEach(el => el.remove());
+    cats = [];
+    
+    // Get the adoption pin area dimensions
+    const adoptionPin = document.getElementById('adoption-pin');
+    const pinWidth = adoptionPin.clientWidth;
+    const pinHeight = adoptionPin.clientHeight;
+    
+    // Generate the cats within the pin
     const catPromises = [];
+    const catSaveData = [];
+    
     for (let i = 0; i < config.numberOfCats; i++) {
-        catPromises.push(createCat(scene, sceneWidth, sceneHeight));
+        const timestamp = Date.now() + i; // Ensure unique timestamps
+        const catPromise = createCat(scene, pinWidth, pinHeight, timestamp, true);
+        catPromises.push(catPromise);
+        
+        catSaveData.push({
+            timestamp: timestamp,
+            position: i
+        });
     }
+    
+    // Update localStorage with new cat data
+    localStorage.setItem('adoptionCats', JSON.stringify(catSaveData));
     
     cats = await Promise.all(catPromises);
 }
 
 // Create a single cat element
-async function createCat(scene, sceneWidth, sceneHeight) {
+async function createCat(scene, containerWidth, containerHeight, timestamp = Date.now(), inAdoptionPin = false) {
     // Generate cat image
     const catImageUrl = await generateCat();
     
@@ -61,11 +123,31 @@ async function createCat(scene, sceneWidth, sceneHeight) {
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Random initial position
-    const left = Math.floor(Math.random() * (sceneWidth - width));
-    const top = Math.floor(Math.random() * (sceneHeight - width - 100));
+    // Position the cat
+    let left, top;
+    if (inAdoptionPin) {
+        // Calculate position within the adoption pin
+        const pinElement = document.getElementById('adoption-pin');
+        const pinRect = pinElement.getBoundingClientRect();
+        const sceneRect = scene.getBoundingClientRect();
+        
+        // Position relative to the pin (accounting for the cat's width)
+        const availableWidth = pinRect.width - width;
+        const availableHeight = pinRect.height - width;
+        
+        left = pinRect.left - sceneRect.left + Math.floor(Math.random() * availableWidth);
+        top = pinRect.top - sceneRect.top + Math.floor(Math.random() * availableHeight);
+    } else {
+        // Random position in the scene
+        left = Math.floor(Math.random() * (containerWidth - width));
+        top = Math.floor(Math.random() * (containerHeight - width - 100));
+    }
+    
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
+    
+    // Store the cat's creation timestamp
+    catElement.setAttribute('data-timestamp', timestamp);
     
     // Create image element
     const img = document.createElement('img');
@@ -73,8 +155,34 @@ async function createCat(scene, sceneWidth, sceneHeight) {
     img.alt = 'Cat';
     catElement.appendChild(img);
     
+    // Add adoption badge if in pin
+    if (inAdoptionPin) {
+        const badge = document.createElement('div');
+        badge.className = 'adoption-badge';
+        badge.innerHTML = 'Adopt me!';
+        catElement.appendChild(badge);
+        
+        // Create timestamp display
+        const timestampEl = document.createElement('div');
+        timestampEl.className = 'cat-timestamp';
+        const arrivalDate = new Date(parseInt(timestamp));
+        timestampEl.innerHTML = `Arrived: ${arrivalDate.toLocaleDateString()} ${arrivalDate.toLocaleTimeString()}`;
+        catElement.appendChild(timestampEl);
+    }
+    
     // Add to the scene
     scene.appendChild(catElement);
+    
+    // Save cat image data to localStorage
+    if (inAdoptionPin) {
+        try {
+            const savedCats = JSON.parse(localStorage.getItem('catImageData') || '{}');
+            savedCats[timestamp] = catImageUrl;
+            localStorage.setItem('catImageData', JSON.stringify(savedCats));
+        } catch (e) {
+            console.error('Error saving cat image to localStorage:', e);
+        }
+    }
     
     // Return cat data
     return {
@@ -85,19 +193,152 @@ async function createCat(scene, sceneWidth, sceneHeight) {
         y: top,
         vx: 0,
         vy: 0,
-        state: 'idle', // idle, moving, playing
+        state: 'idle',
+        timestamp: timestamp,
         targetX: null,
         targetY: null,
         lastMoveTime: Date.now(),
-        interestLevel: Math.random() // how likely to chase toys
+        interestLevel: Math.random(),
+        inAdoptionPin: inAdoptionPin
     };
+}
+
+// Create a cat from saved data
+async function createCatFromSaved(savedCat, scene) {
+    // Get the adoption pin dimensions
+    const adoptionPin = document.getElementById('adoption-pin');
+    const pinWidth = adoptionPin.clientWidth;
+    const pinHeight = adoptionPin.clientHeight;
+    
+    // Try to get saved image data from localStorage
+    let catImageUrl;
+    try {
+        const savedImages = JSON.parse(localStorage.getItem('catImageData') || '{}');
+        catImageUrl = savedImages[savedCat.timestamp];
+    } catch (e) {
+        console.error('Error retrieving cat image from localStorage:', e);
+    }
+    
+    // If we couldn't get a saved image, generate a new one
+    if (!catImageUrl) {
+        return createCat(scene, pinWidth, pinHeight, savedCat.timestamp, true);
+    }
+    
+    // Create the cat using the saved image
+    const catData = {
+        timestamp: savedCat.timestamp,
+        position: savedCat.position
+    };
+    
+    // Position the cat within the adoption pin based on its position
+    const catElement = document.createElement('div');
+    catElement.className = 'cat';
+    
+    // Random cat size within configured range
+    const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
+    catElement.style.width = `${width}px`;
+    
+    // Calculate position within the adoption pin
+    const pinElement = document.getElementById('adoption-pin');
+    const pinRect = pinElement.getBoundingClientRect();
+    const sceneRect = scene.getBoundingClientRect();
+    
+    // Position based on saved position or random
+    const availableWidth = pinRect.width - width;
+    const availableHeight = pinRect.height - width;
+    
+    const left = pinRect.left - sceneRect.left + Math.floor(Math.random() * availableWidth);
+    const top = pinRect.top - sceneRect.top + Math.floor(Math.random() * availableHeight);
+    
+    catElement.style.left = `${left}px`;
+    catElement.style.top = `${top}px`;
+    
+    // Store the cat's creation timestamp
+    catElement.setAttribute('data-timestamp', savedCat.timestamp);
+    
+    // Create image element
+    const img = document.createElement('img');
+    img.src = catImageUrl;
+    img.alt = 'Cat';
+    catElement.appendChild(img);
+    
+    // Add adoption badge
+    const badge = document.createElement('div');
+    badge.className = 'adoption-badge';
+    badge.innerHTML = 'Adopt me!';
+    catElement.appendChild(badge);
+    
+    // Create timestamp display
+    const timestampEl = document.createElement('div');
+    timestampEl.className = 'cat-timestamp';
+    const arrivalDate = new Date(parseInt(savedCat.timestamp));
+    timestampEl.innerHTML = `Arrived: ${arrivalDate.toLocaleDateString()} ${arrivalDate.toLocaleTimeString()}`;
+    catElement.appendChild(timestampEl);
+    
+    // Add to the scene
+    scene.appendChild(catElement);
+    
+    // Add to cats array
+    const cat = {
+        element: catElement,
+        width: width,
+        height: width,
+        x: left,
+        y: top,
+        vx: 0,
+        vy: 0,
+        state: 'idle',
+        timestamp: savedCat.timestamp,
+        targetX: null,
+        targetY: null,
+        lastMoveTime: Date.now(),
+        interestLevel: Math.random(),
+        inAdoptionPin: true
+    };
+    
+    cats.push(cat);
+    return cat;
+}
+
+// Update adoption info
+function updateAdoptionInfo() {
+    const nextRefreshTime = calculateNextRefreshTime();
+    const infoElement = document.getElementById('adoption-info');
+    
+    if (infoElement) {
+        infoElement.textContent = `Next cats available: ${nextRefreshTime}`;
+    }
+}
+
+// Calculate when the next cat refresh will happen
+function calculateNextRefreshTime() {
+    const lastGeneration = localStorage.getItem('catsLastGenerated');
+    if (!lastGeneration) return 'Now';
+    
+    const generationTime = parseInt(lastGeneration);
+    const nextGenerationTime = generationTime + (24 * 60 * 60 * 1000); // 24 hours in ms
+    const now = Date.now();
+    
+    if (nextGenerationTime <= now) return 'Now';
+    
+    const timeLeft = nextGenerationTime - now;
+    const hoursLeft = Math.floor(timeLeft / (60 * 60 * 1000));
+    const minutesLeft = Math.floor((timeLeft % (60 * 60 * 1000)) / (60 * 1000));
+    
+    return `${hoursLeft}h ${minutesLeft}m`;
 }
 
 // Set up event listeners
 function setupEventListeners() {
     // Cat interaction
     cats.forEach(cat => {
-        cat.element.addEventListener('click', () => petCat(cat));
+        cat.element.addEventListener('click', () => {
+            if (cat.inAdoptionPin) {
+                adoptCat(cat);
+            } else {
+                petCat(cat);
+            }
+        });
     });
     
     // Toy drag and drop functionality
@@ -113,120 +354,145 @@ function setupEventListeners() {
     
     // Window resize
     window.addEventListener('resize', handleResize);
+    
+    // Adoption related buttons
+    document.getElementById('refresh-cats-btn').addEventListener('click', refreshCats);
 }
 
-// Start random cat movements
-function startCatMovements() {
-    // Initial cat positions
-    moveCats();
+// Adopt a cat
+function adoptCat(cat) {
+    if (!cat.inAdoptionPin) return;
     
-    // Set up intervals for random movements
-    setInterval(() => {
-        cats.forEach(cat => {
-            // Only move cats that are in idle state
-            if (cat.state === 'idle' && Math.random() > 0.5) {
-                setRandomCatDestination(cat);
-            }
-        });
-    }, config.catMovementInterval);
+    // Create adoption confirmation
+    const confirmation = document.createElement('div');
+    confirmation.className = 'adoption-confirmation';
+    confirmation.innerHTML = `
+        <h3>Adopt this cat?</h3>
+        <p>This cat will be yours to take home!</p>
+        <button id="confirm-adopt">Yes, adopt!</button>
+        <button id="cancel-adopt">Cancel</button>
+    `;
     
-    // Animation loop for smooth movements
-    requestAnimationFrame(animationLoop);
-}
-
-// Animation loop for smooth movements
-function animationLoop() {
-    moveCats();
-    requestAnimationFrame(animationLoop);
-}
-
-// Move cats towards their targets
-function moveCats() {
-    const scene = document.getElementById('scene');
-    const sceneWidth = scene.clientWidth;
-    const sceneHeight = scene.clientHeight;
+    document.body.appendChild(confirmation);
     
-    cats.forEach(cat => {
-        if (cat.targetX !== null && cat.targetY !== null) {
-            // Calculate distance to target
-            const dx = cat.targetX - cat.x;
-            const dy = cat.targetY - cat.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            // If close enough to target, stop movement
-            if (distance < 5) {
-                cat.vx = 0;
-                cat.vy = 0;
-                cat.targetX = null;
-                cat.targetY = null;
-                cat.state = 'idle';
-            } else {
-                // Move towards target
-                cat.vx = (dx / distance) * config.catMovementSpeed;
-                cat.vy = (dy / distance) * config.catMovementSpeed;
-                
-                // Update position
-                cat.x += cat.vx;
-                cat.y += cat.vy;
-                
-                // Apply bounce effect if hitting boundaries
-                const padding = config.sceneBoundaryPadding;
-                
-                if (cat.x < padding) {
-                    cat.x = padding;
-                    cat.vx *= -config.catBounciness;
-                } else if (cat.x > sceneWidth - cat.width - padding) {
-                    cat.x = sceneWidth - cat.width - padding;
-                    cat.vx *= -config.catBounciness;
-                }
-                
-                if (cat.y < padding) {
-                    cat.y = padding;
-                    cat.vy *= -config.catBounciness;
-                } else if (cat.y > sceneHeight - cat.height - padding) {
-                    cat.y = sceneHeight - cat.height - padding;
-                    cat.vy *= -config.catBounciness;
-                }
-                
-                // Update element position
-                cat.element.style.left = `${cat.x}px`;
-                cat.element.style.top = `${cat.y}px`;
-                
-                // Apply flipping based on movement direction for more realistic appearance
-                if (cat.vx < 0) {
-                    cat.element.style.transform = 'scaleX(-1)';
-                } else if (cat.vx > 0) {
-                    cat.element.style.transform = 'scaleX(1)';
-                }
-            }
-        }
+    // Handle confirmation buttons
+    document.getElementById('confirm-adopt').addEventListener('click', () => {
+        // Remove from adoption pin
+        cat.inAdoptionPin = false;
+        cat.element.classList.add('adopted');
         
-        // Check if cat should be interested in any toys
-        if (cat.state !== 'playing') {
-            checkToyInteractions(cat);
-        }
+        // Remove adoption badge
+        const badge = cat.element.querySelector('.adoption-badge');
+        if (badge) badge.remove();
+        
+        // Add adopted badge
+        const adoptedBadge = document.createElement('div');
+        adoptedBadge.className = 'adopted-badge';
+        adoptedBadge.innerHTML = 'Adopted';
+        cat.element.appendChild(adoptedBadge);
+        
+        // Update local storage
+        updateAdoptedCatsStorage(cat);
+        
+        // Allow it to move around the room
+        setRandomCatDestination(cat);
+        
+        // Remove confirmation dialog
+        confirmation.remove();
+        
+        // Show success message
+        showAdoptionSuccess();
+    });
+    
+    document.getElementById('cancel-adopt').addEventListener('click', () => {
+        confirmation.remove();
     });
 }
 
-// Set a random destination for a cat
-function setRandomCatDestination(cat) {
-    const scene = document.getElementById('scene');
-    const sceneWidth = scene.clientWidth;
-    const sceneHeight = scene.clientHeight;
-    const padding = config.sceneBoundaryPadding;
-    
-    cat.targetX = Math.random() * (sceneWidth - cat.width - 2 * padding) + padding;
-    cat.targetY = Math.random() * (sceneHeight - cat.height - 2 * padding) + padding;
-    cat.state = 'moving';
-    
-    // Add a slight bounce when starting movement
-    cat.element.classList.add('bounce');
-    setTimeout(() => {
-        cat.element.classList.remove('bounce');
-    }, 500);
+// Update the adopted cats in localStorage
+function updateAdoptedCatsStorage(cat) {
+    try {
+        // Get current adopted cats
+        const adopted = JSON.parse(localStorage.getItem('adoptedCats') || '[]');
+        
+        // Add this cat
+        adopted.push({
+            timestamp: cat.timestamp,
+            adoptedAt: Date.now()
+        });
+        
+        // Save back to localStorage
+        localStorage.setItem('adoptedCats', JSON.stringify(adopted));
+        
+        // Update adoption cats list
+        const currentAdoptionCats = JSON.parse(localStorage.getItem('adoptionCats') || '[]');
+        const updatedAdoptionCats = currentAdoptionCats.filter(c => c.timestamp !== cat.timestamp);
+        localStorage.setItem('adoptionCats', JSON.stringify(updatedAdoptionCats));
+    } catch (e) {
+        console.error('Error updating adopted cats storage:', e);
+    }
 }
 
-// Pet a cat
+// Show adoption success message
+function showAdoptionSuccess() {
+    const message = document.createElement('div');
+    message.className = 'adoption-message';
+    message.innerHTML = `
+        <h3>Congratulations!</h3>
+        <p>You've successfully adopted a new furry friend!</p>
+    `;
+    
+    document.body.appendChild(message);
+    
+    // Remove after a few seconds
+    setTimeout(() => {
+        message.classList.add('fade-out');
+        setTimeout(() => message.remove(), 1000);
+    }, 3000);
+}
+
+// Refresh cats in the adoption pin
+async function refreshCats() {
+    // Check if enough time has passed
+    if (!needToRegenerateCats()) {
+        const message = document.createElement('div');
+        message.className = 'error-message';
+        message.innerHTML = `
+            <h3>Too Soon!</h3>
+            <p>New cats will be available in ${calculateNextRefreshTime()}</p>
+        `;
+        
+        document.body.appendChild(message);
+        
+        // Remove after a few seconds
+        setTimeout(() => {
+            message.classList.add('fade-out');
+            setTimeout(() => message.remove(), 1000);
+        }, 3000);
+        
+        return;
+    }
+    
+    // Show loading screen
+    showLoading(true);
+    
+    // Remove current cats from the adoption pin
+    cats = cats.filter(cat => !cat.inAdoptionPin);
+    document.querySelectorAll('.cat:not(.adopted)').forEach(el => el.remove());
+    
+    // Generate new cats
+    localStorage.removeItem('adoptionCats');
+    await generateCats();
+    localStorage.setItem('catsLastGenerated', Date.now().toString());
+    
+    // Update adoption info
+    updateAdoptionInfo();
+    
+    // Hide loading screen
+    showLoading(false);
+}
+
+// Pet a cat (for adopted cats)
 function petCat(cat) {
     if (cat.state !== 'playing') {
         cat.element.classList.add('pet');
@@ -454,6 +720,167 @@ function handleResize() {
     });
 }
 
+// Start random cat movements
+function startCatMovements() {
+    // Initial cat positions
+    moveCats();
+    
+    // Set up intervals for random movements
+    setInterval(() => {
+        cats.forEach(cat => {
+            // Only move cats that are in idle state and not in adoption pin
+            if (cat.state === 'idle' && !cat.inAdoptionPin && Math.random() > 0.5) {
+                setRandomCatDestination(cat);
+            }
+        });
+    }, config.catMovementInterval);
+    
+    // Animation loop for smooth movements
+    requestAnimationFrame(animationLoop);
+}
+
+// Move cats towards their targets
+function moveCats() {
+    const scene = document.getElementById('scene');
+    const sceneWidth = scene.clientWidth;
+    const sceneHeight = scene.clientHeight;
+    
+    // Get the adoption pin boundaries
+    const adoptionPin = document.getElementById('adoption-pin');
+    const pinRect = adoptionPin.getBoundingClientRect();
+    const sceneRect = scene.getBoundingClientRect();
+    const pinLeft = pinRect.left - sceneRect.left;
+    const pinRight = pinLeft + pinRect.width;
+    const pinTop = pinRect.top - sceneRect.top;
+    const pinBottom = pinTop + pinRect.height;
+    
+    cats.forEach(cat => {
+        if (cat.inAdoptionPin) {
+            // Ensure cats in the adoption pin stay within bounds
+            const padding = 10;
+            
+            // Define the pin boundaries in scene coordinates
+            if (cat.x < pinLeft + padding) {
+                cat.x = pinLeft + padding;
+                cat.vx = Math.abs(cat.vx) * config.catBounciness;
+            } else if (cat.x > pinRight - cat.width - padding) {
+                cat.x = pinRight - cat.width - padding;
+                cat.vx = -Math.abs(cat.vx) * config.catBounciness;
+            }
+            
+            if (cat.y < pinTop + padding) {
+                cat.y = pinTop + padding;
+                cat.vy = Math.abs(cat.vy) * config.catBounciness;
+            } else if (cat.y > pinBottom - cat.height - padding) {
+                cat.y = pinBottom - cat.height - padding;
+                cat.vy = -Math.abs(cat.vy) * config.catBounciness;
+            }
+            
+            // Apply small random movements within pin
+            if (Math.random() < 0.05) {
+                cat.vx = (Math.random() - 0.5) * 2;
+                cat.vy = (Math.random() - 0.5) * 2;
+                
+                // Update position with small movement
+                cat.x += cat.vx;
+                cat.y += cat.vy;
+                
+                // Update element position
+                cat.element.style.left = `${cat.x}px`;
+                cat.element.style.top = `${cat.y}px`;
+            }
+        } else if (cat.targetX !== null && cat.targetY !== null) {
+            // Calculate distance to target
+            const dx = cat.targetX - cat.x;
+            const dy = cat.targetY - cat.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            // If close enough to target, stop movement
+            if (distance < 5) {
+                cat.vx = 0;
+                cat.vy = 0;
+                cat.targetX = null;
+                cat.targetY = null;
+                cat.state = 'idle';
+            } else {
+                // Move towards target
+                cat.vx = (dx / distance) * config.catMovementSpeed;
+                cat.vy = (dy / distance) * config.catMovementSpeed;
+                
+                // Update position
+                cat.x += cat.vx;
+                cat.y += cat.vy;
+                
+                // Apply bounce effect if hitting boundaries
+                const padding = config.sceneBoundaryPadding;
+                
+                if (cat.x < padding) {
+                    cat.x = padding;
+                    cat.vx *= -config.catBounciness;
+                } else if (cat.x > sceneWidth - cat.width - padding) {
+                    cat.x = sceneWidth - cat.width - padding;
+                    cat.vx *= -config.catBounciness;
+                }
+                
+                if (cat.y < padding) {
+                    cat.y = padding;
+                    cat.vy *= -config.catBounciness;
+                } else if (cat.y > sceneHeight - cat.height - padding) {
+                    cat.y = sceneHeight - cat.height - padding;
+                    cat.vy *= -config.catBounciness;
+                }
+                
+                // Update element position
+                cat.element.style.left = `${cat.x}px`;
+                cat.element.style.top = `${cat.y}px`;
+                
+                // Apply flipping based on movement direction for more realistic appearance
+                if (cat.vx < 0) {
+                    cat.element.style.transform = 'scaleX(-1)';
+                } else if (cat.vx > 0) {
+                    cat.element.style.transform = 'scaleX(1)';
+                }
+            }
+        }
+        
+        // Check if cat should be interested in any toys
+        if (!cat.inAdoptionPin && cat.state !== 'playing') {
+            checkToyInteractions(cat);
+        }
+    });
+}
+
+// Animation loop for smooth movements
+function animationLoop() {
+    moveCats();
+    requestAnimationFrame(animationLoop);
+}
+
+// Set a random destination for a cat
+function setRandomCatDestination(cat) {
+    // Don't move cats in the adoption pin
+    if (cat.inAdoptionPin) return;
+    
+    const scene = document.getElementById('scene');
+    const sceneWidth = scene.clientWidth;
+    const sceneHeight = scene.clientHeight;
+    const padding = config.sceneBoundaryPadding;
+    
+    cat.targetX = Math.random() * (sceneWidth - cat.width - 2 * padding) + padding;
+    cat.targetY = Math.random() * (sceneHeight - cat.height - 2 * padding) + padding;
+    cat.state = 'moving';
+    
+    // Add a slight bounce when starting movement
+    cat.element.classList.add('bounce');
+    setTimeout(() => {
+        cat.element.classList.remove('bounce');
+    }, 500);
+}
+
 // Initialize the application when the page loads
 window.addEventListener('load', init);
 
+// Update the adoption info periodically
+setInterval(() => {
+    updateAdoptionInfo();
+}, 60000); // Update every minute

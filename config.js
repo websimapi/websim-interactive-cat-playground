@@ -9,7 +9,9 @@ export default {
     catPrompts: [
         "cartoon cat with white background, cute, adorable, simple",
         "playful kitten with white background, simple, friendly, cartoon style",
-        "fluffy cat with white background, cartoon style, simple, adorable"
+        "fluffy cat with white background, cartoon style, simple, adorable",
+        "siamese cat with white background, cartoon style, simple",
+        "tabby cat with white background, cartoon style, simple, cute"
     ],
     
     // Movement settings
@@ -24,4 +26,3 @@ export default {
     // Scene settings
     sceneBoundaryPadding: 20 // pixels from edge
 };
-
