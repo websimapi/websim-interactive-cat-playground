@@ -179,6 +179,12 @@ body {
     font-size: 12px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.2);
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.cat:hover .adoption-badge {
+    opacity: 1;
 }
 
 .adopted-badge {
