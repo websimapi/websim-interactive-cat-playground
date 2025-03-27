@@ -24,19 +24,56 @@ export async function makeWhiteTransparent(imageUrl) {
                 const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const data = imageData.data;
                 
-                // Loop through each pixel to detect and make white transparent
+                // First pass: Find edges
+                const isEdge = new Array(data.length / 4).fill(false);
                 for (let i = 0; i < data.length; i += 4) {
                     const r = data[i];
                     const g = data[i + 1];
                     const b = data[i + 2];
                     
-                    // Make white-ish pixels transparent with some edge detection
                     if (isCloseToWhite(r, g, b)) {
                         // Check surrounding pixels for edge detection
-                        const isEdge = isBorderPixel(data, i, canvas.width, canvas.height);
+                        if (isBorderPixel(data, i, canvas.width, canvas.height)) {
+                            isEdge[i/4] = true;
+                        }
+                    }
+                }
+                
+                // Second pass: Apply flood fill from the edges inward
+                const processed = new Array(data.length / 4).fill(false);
+                const queue = [];
+                
+                // Start with edges around the image
+                for (let x = 0; x < canvas.width; x++) {
+                    floodFillAdd(queue, processed, x, 0, canvas.width);
+                    floodFillAdd(queue, processed, x, canvas.height - 1, canvas.width);
+                }
+                for (let y = 0; y < canvas.height; y++) {
+                    floodFillAdd(queue, processed, 0, y, canvas.width);
+                    floodFillAdd(queue, processed, canvas.width - 1, y, canvas.width);
+                }
+                
+                // Flood fill to find outside pixels
+                while (queue.length > 0) {
+                    const pos = queue.shift();
+                    const i = pos * 4;
+                    
+                    // If this is a white-ish pixel and not an edge, make it transparent
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    
+                    if (isCloseToWhite(r, g, b) && !isEdge[pos]) {
+                        data[i + 3] = 0; // Make transparent
                         
-                        // Set alpha channel (transparency)
-                        data[i + 3] = isEdge ? 255 : 0;
+                        // Add neighboring pixels to queue
+                        const x = pos % canvas.width;
+                        const y = Math.floor(pos / canvas.width);
+                        
+                        if (x > 0) floodFillAdd(queue, processed, x - 1, y, canvas.width);
+                        if (y > 0) floodFillAdd(queue, processed, x, y - 1, canvas.width);
+                        if (x < canvas.width - 1) floodFillAdd(queue, processed, x + 1, y, canvas.width);
+                        if (y < canvas.height - 1) floodFillAdd(queue, processed, x, y + 1, canvas.width);
                     }
                 }
                 
@@ -60,6 +97,15 @@ export async function makeWhiteTransparent(imageUrl) {
     }
 }
 
+// Helper function for flood fill algorithm
+function floodFillAdd(queue, processed, x, y, width) {
+    const pos = y * width + x;
+    if (!processed[pos]) {
+        processed[pos] = true;
+        queue.push(pos);
+    }
+}
+
 // Helper function to detect if a pixel is at the border between white and non-white
 function isBorderPixel(data, index, width, height) {
     const pixelIndex = index / 4;
@@ -71,13 +117,17 @@ function isBorderPixel(data, index, width, height) {
         return false;
     }
     
-    // Check surrounding pixels (in a 3x3 grid)
-    for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
+    // Check surrounding pixels (in a 5x5 grid for better edge detection)
+    for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
             if (dx === 0 && dy === 0) continue; // Skip the center pixel
             
             const nx = x + dx;
             const ny = y + dy;
+            
+            // Ensure we're within image bounds
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            
             const nIndex = (ny * width + nx) * 4;
             
             const r = data[nIndex];
@@ -93,4 +143,3 @@ function isBorderPixel(data, index, width, height) {
     
     return false;
 }
-
