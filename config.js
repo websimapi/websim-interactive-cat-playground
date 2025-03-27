@@ -1,7 +1,7 @@
 // Configuration settings that can be adjusted by the user
 export default {
     // Cat generation settings
-    numberOfCats: 3,
+    numberOfCats: 5,  
     catMinWidth: 120,
     catMaxWidth: 180,
     
@@ -17,12 +17,11 @@ export default {
     // Movement settings
     catMovementSpeed: 2.5,
     catBounciness: 0.8,
-    catMovementInterval: 2000, // reduced from 3000 for more frequent movements
+    catMovementInterval: 2000, 
     
     // Interaction settings
-    petAnimationDuration: 500, // milliseconds
-    toyAttractionDistance: 150, // pixels
+    petAnimationDuration: 500, 
     
     // Scene settings
-    sceneBoundaryPadding: 20 // pixels from edge
+    sceneBoundaryPadding: 20 
 };
