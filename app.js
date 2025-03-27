@@ -238,17 +238,29 @@ async function createCatFromSaved(savedCat, scene) {
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Calculate position within the adoption pin
+    // Calculate position within the adoption pin - spread cats out more
     const pinElement = document.getElementById('adoption-pin');
     const pinRect = pinElement.getBoundingClientRect();
     const sceneRect = scene.getBoundingClientRect();
     
-    // Position based on saved position or random
-    const availableWidth = pinRect.width - width;
-    const availableHeight = pinRect.height - width;
+    // Position based on the cat's position index for better spacing
+    const totalCats = config.numberOfCats;
+    const segmentWidth = (pinRect.width - width) / totalCats;
+    const segmentHeight = (pinRect.height - width) / 2;
     
-    const left = pinRect.left - sceneRect.left + Math.floor(Math.random() * availableWidth);
-    const top = pinRect.top - sceneRect.top + Math.floor(Math.random() * availableHeight);
+    // Position cats in a triangle pattern for better spacing
+    let left, top;
+    if (savedCat.position % 2 === 0) {
+        left = pinRect.left - sceneRect.left + (segmentWidth * (savedCat.position / 2)) + segmentWidth/4;
+        top = pinRect.top - sceneRect.top + segmentHeight/2;
+    } else {
+        left = pinRect.left - sceneRect.left + (segmentWidth * Math.floor(savedCat.position / 2)) + segmentWidth/4 + segmentWidth/2;
+        top = pinRect.top - sceneRect.top + segmentHeight + segmentHeight/2;
+    }
+    
+    // Add some randomness to positions
+    left += (Math.random() - 0.5) * segmentWidth * 0.5;
+    top += (Math.random() - 0.5) * segmentHeight * 0.5;
     
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
@@ -720,6 +732,25 @@ function handleResize() {
     });
 }
 
+// Start random cat movements
+function startCatMovements() {
+    // Initial cat positions
+    moveCats();
+    
+    // Set up intervals for random movements
+    setInterval(() => {
+        cats.forEach(cat => {
+            // Only move cats that are in idle state and not in adoption pin
+            if (cat.state === 'idle' && !cat.inAdoptionPin && Math.random() > 0.5) {
+                setRandomCatDestination(cat);
+            }
+        });
+    }, config.catMovementInterval);
+    
+    // Animation loop for smooth movements
+    requestAnimationFrame(animationLoop);
+}
+
 // Move cats towards their targets
 function moveCats() {
     const scene = document.getElementById('scene');
@@ -735,10 +766,9 @@ function moveCats() {
     const pinTop = pinRect.top - sceneRect.top;
     const pinBottom = pinTop + pinRect.height;
     
-    // First update positions based on targets
     cats.forEach(cat => {
         if (cat.inAdoptionPin) {
-            // Ensure cats in the adoption pin stay within bounds and move more
+            // Ensure cats in the adoption pin stay within bounds
             const padding = 10;
             
             // Define the pin boundaries in scene coordinates
@@ -758,14 +788,18 @@ function moveCats() {
                 cat.vy = -Math.abs(cat.vy) * config.catBounciness;
             }
             
-            // Apply more frequent random movements within pin to spread cats out
-            if (Math.random() < 0.1) {
-                cat.vx = (Math.random() - 0.5) * 3;
-                cat.vy = (Math.random() - 0.5) * 3;
+            // Apply small random movements within pin
+            if (Math.random() < 0.05) {
+                cat.vx = (Math.random() - 0.5) * 2;
+                cat.vy = (Math.random() - 0.5) * 2;
                 
-                // Update position with movement
+                // Update position with small movement
                 cat.x += cat.vx;
                 cat.y += cat.vy;
+                
+                // Update element position
+                cat.element.style.left = `${cat.x}px`;
+                cat.element.style.top = `${cat.y}px`;
             }
         } else if (cat.targetX !== null && cat.targetY !== null) {
             // Calculate distance to target
@@ -807,24 +841,18 @@ function moveCats() {
                     cat.y = sceneHeight - cat.height - padding;
                     cat.vy *= -config.catBounciness;
                 }
+                
+                // Update element position
+                cat.element.style.left = `${cat.x}px`;
+                cat.element.style.top = `${cat.y}px`;
+                
+                // Apply flipping based on movement direction for more realistic appearance
+                if (cat.vx < 0) {
+                    cat.element.style.transform = 'scaleX(-1)';
+                } else if (cat.vx > 0) {
+                    cat.element.style.transform = 'scaleX(1)';
+                }
             }
-        }
-    });
-    
-    // Then check for collisions between cats and resolve them
-    handleCatCollisions();
-    
-    // Finally update visual positions and check for toy interactions
-    cats.forEach(cat => {
-        // Update element position
-        cat.element.style.left = `${cat.x}px`;
-        cat.element.style.top = `${cat.y}px`;
-        
-        // Apply flipping based on movement direction for more realistic appearance
-        if (cat.vx < 0) {
-            cat.element.style.transform = 'scaleX(-1)';
-        } else if (cat.vx > 0) {
-            cat.element.style.transform = 'scaleX(1)';
         }
         
         // Check if cat should be interested in any toys
@@ -834,172 +862,11 @@ function moveCats() {
     });
 }
 
-// Handle collisions between cats
-function handleCatCollisions() {
-    const collisionDistance = config.collisionDistance;
-    
-    // Check each pair of cats for collisions
-    for (let i = 0; i < cats.length; i++) {
-        const cat1 = cats[i];
-        
-        for (let j = i + 1; j < cats.length; j++) {
-            const cat2 = cats[j];
-            
-            // Skip if one cat is in adoption pin and the other isn't
-            if (cat1.inAdoptionPin !== cat2.inAdoptionPin) continue;
-            
-            // Calculate centers of cats
-            const cat1CenterX = cat1.x + cat1.width / 2;
-            const cat1CenterY = cat1.y + cat1.height / 2;
-            const cat2CenterX = cat2.x + cat2.width / 2;
-            const cat2CenterY = cat2.y + cat2.height / 2;
-            
-            // Calculate distance between cat centers
-            const dx = cat2CenterX - cat1CenterX;
-            const dy = cat2CenterY - cat1CenterY;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            // Check if cats are too close
-            if (distance < collisionDistance) {
-                // Calculate normalized direction vector
-                const nx = dx / distance;
-                const ny = dy / distance;
-                
-                // Calculate depth of overlap
-                const overlap = collisionDistance - distance;
-                
-                // Separate cats based on their relative mass (size)
-                const totalMass = cat1.width + cat2.width;
-                const cat1Ratio = cat2.width / totalMass;
-                const cat2Ratio = cat1.width / totalMass;
-                
-                // Apply separation
-                cat1.x -= nx * overlap * cat1Ratio;
-                cat1.y -= ny * overlap * cat1Ratio;
-                cat2.x += nx * overlap * cat2Ratio;
-                cat2.y += ny * overlap * cat2Ratio;
-                
-                // Exchange some momentum (for cats that are moving)
-                if (!cat1.inAdoptionPin && cat1.state !== 'idle' && 
-                    !cat2.inAdoptionPin && cat2.state !== 'idle') {
-                    
-                    // Calculate dot product for reflection
-                    const dot1 = cat1.vx * nx + cat1.vy * ny;
-                    const dot2 = cat2.vx * nx + cat2.vy * ny;
-                    
-                    // Exchange velocity components along the direction of collision
-                    cat1.vx += (dot2 - dot1) * nx * config.catBounciness;
-                    cat1.vy += (dot2 - dot1) * ny * config.catBounciness;
-                    cat2.vx += (dot1 - dot2) * nx * config.catBounciness;
-                    cat2.vy += (dot1 - dot2) * ny * config.catBounciness;
-                    
-                    // If cats in adoption pin, give them stronger repulsion
-                    if (cat1.inAdoptionPin && cat2.inAdoptionPin) {
-                        cat1.vx -= nx * 2;
-                        cat1.vy -= ny * 2;
-                        cat2.vx += nx * 2;
-                        cat2.vy += ny * 2;
-                    }
-                } else if (cat1.inAdoptionPin && cat2.inAdoptionPin) {
-                    // For static cats in adoption pin, apply some repulsion
-                    cat1.vx -= nx * 3;
-                    cat1.vy -= ny * 3;
-                    cat2.vx += nx * 3;
-                    cat2.vy += ny * 3;
-                }
-            }
-        }
-    }
-}
-
-// Start random cat movements
-function startCatMovements() {
-    // Initial cat positions and spread them out
-    spreadCatsInAdoptionPin();
-    moveCats();
-    
-    // Set up intervals for random movements
-    setInterval(() => {
-        cats.forEach(cat => {
-            // Only move cats that are in idle state and not in adoption pin
-            if (cat.state === 'idle' && !cat.inAdoptionPin && Math.random() > 0.5) {
-                setRandomCatDestination(cat);
-            }
-            // Give cats in adoption pin more frequent movements
-            else if (cat.inAdoptionPin && Math.random() > 0.7) {
-                setRandomAdoptionPinDestination(cat);
-            }
-        });
-    }, config.catMovementInterval);
-    
-    // Animation loop for smooth movements
-    requestAnimationFrame(animationLoop);
-}
-
-// Spread cats out in the adoption pin initially
-function spreadCatsInAdoptionPin() {
-    const adoptionCats = cats.filter(cat => cat.inAdoptionPin);
-    if (adoptionCats.length === 0) return;
-    
-    const pinElement = document.getElementById('adoption-pin');
-    const pinRect = pinElement.getBoundingClientRect();
-    const scene = document.getElementById('scene');
-    const sceneRect = scene.getBoundingClientRect();
-    
-    // Calculate pin dimensions in scene coordinates
-    const pinLeft = pinRect.left - sceneRect.left;
-    const pinTop = pinRect.top - sceneRect.top;
-    const pinWidth = pinRect.width;
-    const pinHeight = pinRect.height;
-    
-    // Divide the pin into sections for each cat
-    const sectionsPerRow = Math.ceil(Math.sqrt(adoptionCats.length));
-    const sectionWidth = pinWidth / sectionsPerRow;
-    const sectionHeight = pinHeight / sectionsPerRow;
-    
-    adoptionCats.forEach((cat, index) => {
-        const row = Math.floor(index / sectionsPerRow);
-        const col = index % sectionsPerRow;
-        
-        // Position within section plus some randomness
-        const sectionX = pinLeft + col * sectionWidth;
-        const sectionY = pinTop + row * sectionHeight;
-        
-        // Random position within section, leaving margin
-        const margin = Math.min(sectionWidth, sectionHeight) * 0.2;
-        cat.x = sectionX + margin + Math.random() * (sectionWidth - 2 * margin - cat.width);
-        cat.y = sectionY + margin + Math.random() * (sectionHeight - 2 * margin - cat.height);
-        
-        // Update visual position
-        cat.element.style.left = `${cat.x}px`;
-        cat.element.style.top = `${cat.y}px`;
-    });
-}
-
-// Set a random destination within the adoption pin
-function setRandomAdoptionPinDestination(cat) {
-    if (!cat.inAdoptionPin) return;
-    
-    const pinElement = document.getElementById('adoption-pin');
-    const pinRect = pinElement.getBoundingClientRect();
-    const scene = document.getElementById('scene');
-    const sceneRect = scene.getBoundingClientRect();
-    
-    // Calculate pin dimensions in scene coordinates
-    const pinLeft = pinRect.left - sceneRect.left;
-    const pinTop = pinRect.top - sceneRect.top;
-    const pinWidth = pinRect.width;
-    const pinHeight = pinRect.height;
-    
-    const padding = 20;
-    cat.targetX = pinLeft + padding + Math.random() * (pinWidth - 2 * padding - cat.width);
-    cat.targetY = pinTop + padding + Math.random() * (pinHeight - 2 * padding - cat.height);
-    cat.state = 'moving';
-}
-
 // Animation loop for smooth movements
 function animationLoop() {
-    moveCats();
+    if (!isLoading) {
+        moveCats();
+    }
     requestAnimationFrame(animationLoop);
 }
 

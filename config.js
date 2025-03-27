@@ -15,10 +15,9 @@ export default {
     ],
     
     // Movement settings
-    catMovementSpeed: 3.5,
+    catMovementSpeed: 2.5,
     catBounciness: 0.8,
-    catMovementInterval: 2000, // milliseconds between random movements
-    collisionDistance: 60, // minimum distance between cats
+    catMovementInterval: 3000, // milliseconds between random movements
     
     // Interaction settings
     petAnimationDuration: 500, // milliseconds
