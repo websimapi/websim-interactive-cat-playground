@@ -161,13 +161,6 @@ async function createCat(scene, containerWidth, containerHeight, timestamp = Dat
         badge.className = 'adoption-badge';
         badge.innerHTML = 'Adopt me!';
         catElement.appendChild(badge);
-        
-        // Create timestamp display
-        const timestampEl = document.createElement('div');
-        timestampEl.className = 'cat-timestamp';
-        const arrivalDate = new Date(parseInt(timestamp));
-        timestampEl.innerHTML = `Arrived: ${arrivalDate.toLocaleDateString()} ${arrivalDate.toLocaleTimeString()}`;
-        catElement.appendChild(timestampEl);
     }
     
     // Add to the scene
@@ -281,13 +274,6 @@ async function createCatFromSaved(savedCat, scene) {
     badge.className = 'adoption-badge';
     badge.innerHTML = 'Adopt me!';
     catElement.appendChild(badge);
-    
-    // Create timestamp display
-    const timestampEl = document.createElement('div');
-    timestampEl.className = 'cat-timestamp';
-    const arrivalDate = new Date(parseInt(savedCat.timestamp));
-    timestampEl.innerHTML = `Arrived: ${arrivalDate.toLocaleDateString()} ${arrivalDate.toLocaleTimeString()}`;
-    catElement.appendChild(timestampEl);
     
     // Add to the scene
     scene.appendChild(catElement);
@@ -824,10 +810,10 @@ function moveCats() {
                     cat.vx *= 0.95;
                     cat.vy *= 0.95;
                     
-                    // Apply flip based on direction
-                    if (cat.vx < -0.1) {
+                    // Apply flip based on direction, but only when direction actually changes
+                    if (cat.vx < -0.1 && cat.element.style.transform !== 'scaleX(-1)') {
                         cat.element.style.transform = 'scaleX(-1)';
-                    } else if (cat.vx > 0.1) {
+                    } else if (cat.vx > 0.1 && cat.element.style.transform !== 'scaleX(1)') {
                         cat.element.style.transform = 'scaleX(1)';
                     }
                     
@@ -881,10 +867,10 @@ function moveCats() {
                 cat.element.style.left = `${cat.x}px`;
                 cat.element.style.top = `${cat.y}px`;
                 
-                // Apply flipping based on movement direction for more realistic appearance
-                if (cat.vx < -0.1) {
+                // Apply flipping based on movement direction, but only when direction changes
+                if (cat.vx < -0.1 && cat.element.style.transform !== 'scaleX(-1)') {
                     cat.element.style.transform = 'scaleX(-1)';
-                } else if (cat.vx > 0.1) {
+                } else if (cat.vx > 0.1 && cat.element.style.transform !== 'scaleX(1)') {
                     cat.element.style.transform = 'scaleX(1)';
                 }
             }

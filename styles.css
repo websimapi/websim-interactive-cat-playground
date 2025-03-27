@@ -195,6 +195,7 @@ body {
 }
 
 .cat-timestamp {
+    display: none;
     position: absolute;
     bottom: -20px;
     left: 0;
