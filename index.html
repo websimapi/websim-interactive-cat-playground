@@ -1,0 +1,59 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Cat Playground</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "jimp": "https://cdn.jsdelivr.net/npm/jimp@0.22.8/+esm"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        <p>Generating cute cats...</p>
+    </div>
+    
+    <div id="playground" style="display: none;">
+        <div id="scene">
+            <!-- Cats will be added here dynamically -->
+        </div>
+        
+        <div id="toy-box">
+            <div class="toy" draggable="true" data-toy="ball">
+                <svg viewBox="0 0 100 100" width="50" height="50">
+                    <circle cx="50" cy="50" r="45" fill="red" stroke="darkred" stroke-width="2"/>
+                    <path d="M30,30 Q50,70 70,30" stroke="white" stroke-width="3" fill="none"/>
+                </svg>
+            </div>
+            <div class="toy" draggable="true" data-toy="yarn">
+                <svg viewBox="0 0 100 100" width="50" height="50">
+                    <circle cx="50" cy="50" r="40" fill="skyblue" stroke="blue" stroke-width="2"/>
+                    <path d="M20,50 Q50,20 80,50 Q50,80 20,50" stroke="navy" stroke-width="4" fill="none"/>
+                    <path d="M30,70 L90,90" stroke="navy" stroke-width="3" fill="none"/>
+                </svg>
+            </div>
+            <div class="toy" draggable="true" data-toy="mouse">
+                <svg viewBox="0 0 100 100" width="50" height="50">
+                    <ellipse cx="50" cy="60" rx="30" ry="20" fill="gray" stroke="darkgray" stroke-width="2"/>
+                    <circle cx="70" cy="50" r="10" fill="pink"/>
+                    <circle cx="30" cy="50" r="10" fill="pink"/>
+                    <ellipse cx="50" cy="70" rx="8" ry="5" fill="black"/>
+                    <path d="M50,60 L50,40 L30,20" stroke="darkgray" stroke-width="2" fill="none"/>
+                    <path d="M50,40 L70,20" stroke="darkgray" stroke-width="2" fill="none"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js" type="module"></script>
+    <script src="imageProcessor.js" type="module"></script>
+    <script src="catGenerator.js" type="module"></script>
+    <script src="app.js" type="module"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
