@@ -119,6 +119,8 @@ async function createCat(scene, containerWidth, containerHeight, timestamp = Dat
     const catElement = document.createElement('div');
     catElement.className = 'cat';
     
+    catElement.style.transform = '';
+    
     // Random cat size within configured range
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
@@ -226,6 +228,8 @@ async function createCatFromSaved(savedCat, scene) {
     // Position the cat within the adoption pin based on its position
     const catElement = document.createElement('div');
     catElement.className = 'cat';
+    
+    catElement.style.transform = '';
     
     // Random cat size within configured range
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
@@ -810,15 +814,6 @@ function moveCats() {
                     cat.vx *= 0.95;
                     cat.vy *= 0.95;
                     
-                    // Apply flip based on direction, but only when actually moving horizontally
-                    if (Math.abs(cat.vx) > 0.1) {
-                        if (cat.vx < 0) {
-                            cat.element.style.transform = 'scaleX(-1)';  // Facing left
-                        } else if (cat.vx > 0) {
-                            cat.element.style.transform = 'scaleX(1)';   // Facing right
-                        }
-                    }
-                    
                     // Update visual position
                     cat.element.style.left = `${cat.x}px`;
                     cat.element.style.top = `${cat.y}px`;
@@ -868,15 +863,6 @@ function moveCats() {
                 // Update element position
                 cat.element.style.left = `${cat.x}px`;
                 cat.element.style.top = `${cat.y}px`;
-                
-                // Apply flipping based on movement direction, but only when actually moving horizontally
-                if (Math.abs(cat.vx) > 0.1) {
-                    if (cat.vx < 0) {
-                        cat.element.style.transform = 'scaleX(-1)';  // Facing left
-                    } else if (cat.vx > 0) {
-                        cat.element.style.transform = 'scaleX(1)';   // Facing right
-                    }
-                }
             }
         }
         
