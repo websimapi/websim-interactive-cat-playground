@@ -812,9 +812,9 @@ function moveCats() {
                     
                     // Apply flip based on direction, but only when actually moving horizontally
                     if (Math.abs(cat.vx) > 0.1) {
-                        if (cat.vx < 0 && cat.element.style.transform !== 'scaleX(-1)') {
+                        if (cat.vx < 0) {
                             cat.element.style.transform = 'scaleX(-1)';  // Facing left
-                        } else if (cat.vx > 0 && cat.element.style.transform !== 'scaleX(1)') {
+                        } else if (cat.vx > 0) {
                             cat.element.style.transform = 'scaleX(1)';   // Facing right
                         }
                     }
@@ -871,9 +871,9 @@ function moveCats() {
                 
                 // Apply flipping based on movement direction, but only when actually moving horizontally
                 if (Math.abs(cat.vx) > 0.1) {
-                    if (cat.vx < 0 && cat.element.style.transform !== 'scaleX(-1)') {
+                    if (cat.vx < 0) {
                         cat.element.style.transform = 'scaleX(-1)';  // Facing left
-                    } else if (cat.vx > 0 && cat.element.style.transform !== 'scaleX(1)') {
+                    } else if (cat.vx > 0) {
                         cat.element.style.transform = 'scaleX(1)';   // Facing right
                     }
                 }
