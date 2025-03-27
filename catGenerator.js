@@ -1,5 +1,6 @@
 import { makeWhiteTransparent } from './imageProcessor.js';
 import config from './config.js';
+import { saveCatImageData } from './storageManager.js';
 
 // Generate a cat image via the AI API with transparent background
 export async function generateCat(prompt = null, seed = null) {
@@ -15,14 +16,31 @@ export async function generateCat(prompt = null, seed = null) {
             seed: randomSeed // Use provided seed or random for variety
         });
         
-        // Process the image to make white background transparent
-        const transparentCatUrl = await makeWhiteTransparent(result.url);
-        
-        return transparentCatUrl;
+        // Return the original URL and processing params for storage
+        return {
+            originalUrl: result.url,
+            prompt: randomPrompt,
+            seed: randomSeed
+        };
     } catch (error) {
         console.error('Error generating cat:', error);
         // Return a fallback SVG cat if generation fails
-        return createFallbackCatSvg();
+        return {
+            originalUrl: createFallbackCatSvg(),
+            prompt: "fallback",
+            seed: 0
+        };
+    }
+}
+
+// Process the cat image for display (making white background transparent)
+export async function processCatImage(imageUrl) {
+    try {
+        const transparentCatUrl = await makeWhiteTransparent(imageUrl);
+        return transparentCatUrl;
+    } catch (error) {
+        console.error('Error processing cat image:', error);
+        return imageUrl; // Return original if processing fails
     }
 }
 
