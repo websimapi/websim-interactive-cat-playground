@@ -128,17 +128,23 @@ async function createCat(scene, containerWidth, containerHeight, timestamp = Dat
     // Position the cat
     let left, top;
     if (inAdoptionPin) {
-        // Calculate position within the adoption pin
+        // Calculate position within the adoption pin with proper boundaries
         const pinElement = document.getElementById('adoption-pin');
         const pinRect = pinElement.getBoundingClientRect();
         const sceneRect = scene.getBoundingClientRect();
         
-        // Position relative to the pin (accounting for the cat's width)
-        const availableWidth = pinRect.width - width;
-        const availableHeight = pinRect.height - width;
+        // Adjust to account for pin's wall and floor decorative elements
+        const effectivePinTop = pinRect.top - sceneRect.top + 20; // Adjust for pin header
+        const effectivePinLeft = pinRect.left - sceneRect.left + 10; // Add some padding
+        const effectivePinWidth = pinRect.width - 20; // Reduce width for padding
+        const effectivePinHeight = pinRect.height - 30; // Reduce height for floor and padding
         
-        left = pinRect.left - sceneRect.left + Math.floor(Math.random() * availableWidth);
-        top = pinRect.top - sceneRect.top + Math.floor(Math.random() * availableHeight);
+        // Position relative to the pin ensuring cat is fully inside effective boundaries
+        const availableWidth = effectivePinWidth - width;
+        const availableHeight = effectivePinHeight - width;
+        
+        left = effectivePinLeft + Math.floor(Math.random() * availableWidth);
+        top = effectivePinTop + Math.floor(Math.random() * availableHeight);
     } else {
         // Random position in the scene
         left = Math.floor(Math.random() * (containerWidth - width));
@@ -202,8 +208,8 @@ async function createCat(scene, containerWidth, containerHeight, timestamp = Dat
 async function createCatFromSaved(savedCat, scene) {
     // Get the adoption pin dimensions
     const adoptionPin = document.getElementById('adoption-pin');
-    const pinWidth = adoptionPin.clientWidth;
-    const pinHeight = adoptionPin.clientHeight;
+    const pinRect = adoptionPin.getBoundingClientRect();
+    const sceneRect = scene.getBoundingClientRect();
     
     // Try to get saved image data from localStorage
     let catImageUrl;
@@ -216,7 +222,7 @@ async function createCatFromSaved(savedCat, scene) {
     
     // If we couldn't get a saved image, generate a new one
     if (!catImageUrl) {
-        return createCat(scene, pinWidth, pinHeight, savedCat.timestamp, true);
+        return createCat(scene, pinRect.width, pinRect.height, savedCat.timestamp, true);
     }
     
     // Create the cat using the saved image
@@ -235,10 +241,16 @@ async function createCatFromSaved(savedCat, scene) {
     const width = Math.floor(Math.random() * (config.catMaxWidth - config.catMinWidth) + config.catMinWidth);
     catElement.style.width = `${width}px`;
     
-    // Calculate position within the adoption pin - spread cats out more
+    // Calculate position within the adoption pin - using proper pin boundaries
     const pinElement = document.getElementById('adoption-pin');
     const pinRect = pinElement.getBoundingClientRect();
     const sceneRect = scene.getBoundingClientRect();
+    
+    // Adjust to account for pin's wall and floor decorative elements
+    const effectivePinTop = pinRect.top - sceneRect.top + 20; // Adjust for pin header
+    const effectivePinLeft = pinRect.left - sceneRect.left + 10; // Add some padding
+    const effectivePinWidth = pinRect.width - 20; // Reduce width for padding
+    const effectivePinHeight = pinRect.height - 30; // Reduce height for floor and padding
     
     // Position based on the cat's position index for better spacing
     const totalCats = config.numberOfCats;
@@ -247,19 +259,23 @@ async function createCatFromSaved(savedCat, scene) {
     const columns = Math.ceil(Math.sqrt(totalCats));
     const rows = Math.ceil(totalCats / columns);
     
-    const cellWidth = (pinRect.width - width) / columns;
-    const cellHeight = (pinRect.height - width) / rows;
+    const cellWidth = (effectivePinWidth - width) / columns;
+    const cellHeight = (effectivePinHeight - width) / rows;
     
     const column = savedCat.position % columns;
     const row = Math.floor(savedCat.position / columns);
     
-    // Position cats in a grid pattern with better spacing
-    let left = pinRect.left - sceneRect.left + (cellWidth * column) + (cellWidth - width) / 2;
-    let top = pinRect.top - sceneRect.top + (cellHeight * row) + (cellHeight - width) / 2;
+    // Position cats in a grid pattern with better spacing within the effective pin area
+    let left = effectivePinLeft + (cellWidth * column) + (cellWidth - width) / 2;
+    let top = effectivePinTop + (cellHeight * row) + (cellHeight - width) / 2;
     
     // Add some randomness to positions but keep them in their cells
     left += (Math.random() - 0.5) * cellWidth * 0.3;
     top += (Math.random() - 0.5) * cellHeight * 0.3;
+    
+    // Make sure cats don't go outside the pin boundaries
+    left = Math.max(effectivePinLeft, Math.min(effectivePinLeft + effectivePinWidth - width, left));
+    top = Math.max(effectivePinTop, Math.min(effectivePinTop + effectivePinHeight - width, top));
     
     catElement.style.left = `${left}px`;
     catElement.style.top = `${top}px`;
@@ -749,45 +765,46 @@ function moveCats() {
     const sceneWidth = scene.clientWidth;
     const sceneHeight = scene.clientHeight;
     
-    // Get the adoption pin boundaries
+    // Get the adoption pin boundaries with more precise calculations
     const adoptionPin = document.getElementById('adoption-pin');
     const pinRect = adoptionPin.getBoundingClientRect();
     const sceneRect = scene.getBoundingClientRect();
-    const pinLeft = pinRect.left - sceneRect.left;
-    const pinRight = pinLeft + pinRect.width;
-    const pinTop = pinRect.top - sceneRect.top;
-    const pinBottom = pinTop + pinRect.height;
+    
+    // Create the effective pin boundaries (accounting for decorations)
+    const pinPadding = 10;
+    const pinTopPadding = 20; // Account for header
+    const pinLeft = pinRect.left - sceneRect.left + pinPadding;
+    const pinRight = pinRect.left - sceneRect.left + pinRect.width - pinPadding;
+    const pinTop = pinRect.top - sceneRect.top + pinTopPadding;
+    const pinBottom = pinRect.top - sceneRect.top + pinRect.height - pinPadding;
     
     cats.forEach(cat => {
         if (cat.inAdoptionPin) {
-            // Ensure cats in the adoption pin stay within bounds
-            const padding = 10;
-            
-            // Define the pin boundaries in scene coordinates
-            if (cat.x < pinLeft + padding) {
-                cat.x = pinLeft + padding;
+            // Ensure cats in the adoption pin stay within the effective bounds
+            if (cat.x < pinLeft) {
+                cat.x = pinLeft;
                 cat.vx = Math.abs(cat.vx) * config.catBounciness;
-            } else if (cat.x > pinRight - cat.width - padding) {
-                cat.x = pinRight - cat.width - padding;
+            } else if (cat.x > pinRight - cat.width) {
+                cat.x = pinRight - cat.width;
                 cat.vx = -Math.abs(cat.vx) * config.catBounciness;
             }
             
-            if (cat.y < pinTop + padding) {
-                cat.y = pinTop + padding;
+            if (cat.y < pinTop) {
+                cat.y = pinTop;
                 cat.vy = Math.abs(cat.vy) * config.catBounciness;
-            } else if (cat.y > pinBottom - cat.height - padding) {
-                cat.y = pinBottom - cat.height - padding;
+            } else if (cat.y > pinBottom - cat.height) {
+                cat.y = pinBottom - cat.height;
                 cat.vy = -Math.abs(cat.vy) * config.catBounciness;
             }
             
             // Improved natural movement within pin
             // 1. Occasionally pick a new target position
             if (cat.targetX === null || cat.targetY === null || Math.random() < 0.01) {
-                const availableWidth = pinRect.width - cat.width - 2 * padding;
-                const availableHeight = pinRect.height - cat.height - 2 * padding;
+                const availableWidth = (pinRight - pinLeft) - cat.width;
+                const availableHeight = (pinBottom - pinTop) - cat.height;
                 
-                cat.targetX = pinLeft + padding + Math.random() * availableWidth;
-                cat.targetY = pinTop + padding + Math.random() * availableHeight;
+                cat.targetX = pinLeft + Math.random() * availableWidth;
+                cat.targetY = pinTop + Math.random() * availableHeight;
             }
             
             // 2. Move towards target with smooth easing
